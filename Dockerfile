@@ -10,6 +10,8 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # Stage 2: Production image
 FROM python:3.9-slim AS production
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1

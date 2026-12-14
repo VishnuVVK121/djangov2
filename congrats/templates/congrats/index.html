@@ -110,6 +110,8 @@
 
     {% if visits %}<div class="visits">Visit #{{ visits }} &middot; counted in Redis</div>{% endif %}
 
+    <div class="visits">Application Version: {{ app_version }}</div>
+
     <div class="stack">v2 &middot; S3-integrated &middot; Amazon RDS &middot; Amazon S3 (instance role) &middot; Redis cache</div>
   </main>
 </body>
