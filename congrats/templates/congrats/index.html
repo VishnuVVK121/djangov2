@@ -85,6 +85,11 @@
       background: rgba(29,83,192,0.18); border: 1px solid rgba(29,83,192,0.5);
       border-radius: 999px; padding: 6px 16px; display: inline-block;
     }
+    .release {
+      margin-top: 14px; font-size: 13px; color: var(--tc-white);
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      opacity: 0.85;
+    }
     .stack {
       margin-top: 18px; font-size: 13px; color: rgba(255,255,255,0.6);
       letter-spacing: 0.5px;
@@ -99,9 +104,9 @@
       </svg>
     </div>
 
-    <h1>You did it. <span class="grad">Your S3-integrated app is live.</span></h1>
+    <h1>You did it. <span class="grad">Delivered by your pipeline.</span></h1>
 
-    <div class="welcome">Welcome to the Techcake Intern Web Server &mdash; djangov2 (S3-integrated app)</div>
+    <div class="welcome">Welcome to the Techcake Intern Web Server &mdash; djangov2</div>
 
     <div class="highlight">
       <div class="hosted">Hosted by a future DevOps engineer at <span class="company">Techcake Cloud Innovations LLP</span>.</div>
@@ -110,9 +115,9 @@
 
     {% if visits %}<div class="visits">Visit #{{ visits }} &middot; counted in Redis</div>{% endif %}
 
-    <div class="visits">Application Version: {{ app_version }}</div>
+    <div class="release">Version {{ version }}</div>
 
-    <div class="stack">v2 &middot; S3-integrated &middot; Amazon RDS &middot; Amazon S3 (instance role) &middot; Redis cache</div>
+    <div class="stack">v3 &middot; CI/CD &middot; Amazon RDS &middot; Amazon S3 &middot; Redis</div>
   </main>
 </body>
 </html>

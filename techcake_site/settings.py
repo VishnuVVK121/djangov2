@@ -1,5 +1,5 @@
 """
-Django settings for the Techcake sample app — v2 (S3-enabled).
+Django settings for the Techcake sample app — v3 (CI/CD-ready).
 
 v2 adds Amazon S3 media storage (via django-storages / boto3). AWS credentials
 are NOT configured here: boto3 uses the default credential chain, which on EC2
@@ -70,18 +70,33 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "techcake_site.wsgi.application"
 
-# --- Database (Amazon RDS — MySQL/MariaDB) --------------------------
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.mysql",
-        "NAME": os.environ.get("DB_NAME", "django1"),
-        "USER": os.environ.get("DB_USER", "django1_user"),
-        "PASSWORD": os.environ.get("DB_PASSWORD", ""),
-        "HOST": os.environ.get("DB_HOST", "127.0.0.1"),  # set to your RDS endpoint
-        "PORT": os.environ.get("DB_PORT", "3306"),
-        "OPTIONS": {"charset": "utf8mb4"},
+# --- Database -------------------------------------------------------
+# Production: MySQL/MariaDB (Amazon RDS). For running the test suite (locally or
+# in CI) set DB_ENGINE=sqlite — no database server needed.
+if os.environ.get("DB_ENGINE", "mysql").lower() == "sqlite":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": os.environ.get("DB_NAME", "django1"),
+            "USER": os.environ.get("DB_USER", "django1_user"),
+            "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+            "HOST": os.environ.get("DB_HOST", "127.0.0.1"),  # your RDS endpoint
+            "PORT": os.environ.get("DB_PORT", "3306"),
+            "OPTIONS": {"charset": "utf8mb4"},
+        }
+    }
+
+# --- Release version -------------------------------------------------
+# Set by your pipeline (e.g. the git commit SHA) so the running app can prove
+# exactly which build it is. Shown on the home page and returned by /health.
+APP_VERSION = os.environ.get("APP_VERSION", "v3-dev")
 
 # --- Passwords ------------------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [

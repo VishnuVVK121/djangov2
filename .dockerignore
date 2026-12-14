@@ -13,3 +13,6 @@ __pycache__/
 .vscode/
 .DS_Store
 media/
+*.pem
+*.key
+*.crt

@@ -1,58 +1,44 @@
-# Techcake Sample Django App — v2 (S3-enabled)
+# Techcake Sample Django App — v3 (CI/CD-ready)
 
-The Track 2 version of the Techcake Django app — an **S3-integrated app**. Same
-congratulations page and admin as v1, **plus Amazon S3 media storage reached
-through an EC2 IAM instance role** (no AWS access keys anywhere) and a **Redis**
-cache (a visit counter on the home page proves Redis is wired in). It also ships
-an `s3check` management command to verify S3 connectivity.
+The Track 3 version of the Techcake app. Everything v2 had (Amazon RDS, S3 via the
+EC2 instance role, Redis/ElastiCache visit counter, `s3check`) **plus** what a
+pipeline needs:
 
-> Your task is to deploy this — not to rewrite it. Setting up RDS, the S3 bucket,
-> the instance role, the container, and the compose stack is the exercise.
+- **A test suite** — `congrats/tests.py`. Your pipeline must run it and stop if it fails.
+- **A health endpoint** — `GET /health` returns `200` when the app can reach its
+  database and `503` when it can't, and always reports the running version.
+- **A version label** — set `APP_VERSION` (your pipeline should use the git commit SHA).
+  It's shown on the home page and returned by `/health`, so you can prove which build is live.
 
-## What this app needs
-- Python 3 + a virtual environment
-- The packages in `requirements.txt` (`Django`, `gunicorn`, `PyMySQL`, `boto3`, `django-storages`)
-- An **Amazon RDS** (MySQL/MariaDB) database, with a dedicated DB user and password
-- An **S3 bucket** and an **IAM instance role** attached to the EC2 instance granting
-  least-privilege access to that bucket (no access keys)
+> Your task is to build the pipeline around this app — not to rewrite it.
 
-## How AWS credentials work
-This app does **not** read AWS keys. `boto3`/`django-storages` use the default
-credential chain, which on EC2 resolves to the **attached instance role**. Attach
-the role to the instance first; the app (and the container running on it) inherit it.
+## Run the tests (no database server needed)
 
-## Environment variables it reads
+```
+pip install -r requirements.txt
+DB_ENGINE=sqlite python manage.py test
+```
+
+## Environment variables
+
+Everything from v2, plus:
 
 | Variable | Purpose | Example |
 |---|---|---|
-| `DJANGO_SECRET_KEY` | Django secret key (generate your own) | a long random string |
-| `DJANGO_DEBUG` | leave off in production | `false` |
-| `DJANGO_ALLOWED_HOSTS` | comma-separated hostnames | `django1.<studentid>.nixlabs.in` |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | needed once you're on HTTPS | `https://django1.<studentid>.nixlabs.in` |
-| `DB_NAME` | database name | `django1` |
-| `DB_USER` | database user | `django1_user` |
-| `DB_PASSWORD` | database password | (your password) |
-| `DB_HOST` | **RDS endpoint** | `your-db.xxxx.<region>.rds.amazonaws.com` |
-| `DB_PORT` | database port | `3306` |
-| `AWS_STORAGE_BUCKET_NAME` | the S3 bucket for media | `techcake-<studentid>-media` |
-| `AWS_S3_REGION_NAME` | bucket region | `ap-south-1` |
-| `REDIS_URL` | Redis cache (omit to fall back to local memory) | `redis://redis:6379/0` |
+| `APP_VERSION` | release label shown on the page and in `/health` | the git commit SHA |
+| `DB_ENGINE` | set to `sqlite` to run tests without MySQL; leave unset in production | `sqlite` |
 
-## Verify S3 (the point of v2)
-Once the bucket exists and the instance role is attached:
+v2 variables (unchanged): `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`,
+`DJANGO_CSRF_TRUSTED_ORIGINS`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`,
+`AWS_STORAGE_BUCKET_NAME`, `AWS_S3_REGION_NAME`, `REDIS_URL`.
+
+AWS credentials are never configured in the app — they come from the instance role.
+
+## Health check
 
 ```
-python manage.py s3check
+curl -s https://djangov2.<studentid>.nixlabs.in/health
+{"status": "ok", "database": "ok", "version": "3f9c2ab..."}
 ```
 
-It writes a small test object to the bucket and reads it back. Exit code 0 and a
-`S3 CHECK PASSED` line mean the instance role + bucket policy are working.
-
-## The usual first steps once the env is set
-- Install requirements into the venv
-- Run database migrations (against RDS)
-- `collectstatic`
-- Run `s3check` to confirm S3 access via the role
-- Start it under gunicorn (bind to a local TCP port); for Track 2, this runs in a container
-
-Refer to your Track 2 task sheet for the exact requirements and definition of done.
+Refer to your Track 3 task sheet for the requirements and definition of done.
