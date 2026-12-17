@@ -1,3 +1,4 @@
+
 # Stage 1: Build dependencies
 FROM python:3.9-slim AS builder
 
@@ -10,6 +11,12 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # Stage 2: Production image
 FROM python:3.9-slim AS production
+
+# Update Debian security packages
+RUN apt-get update && \
+    apt-get upgrade -y && \
+    rm -rf /var/lib/apt/lists/*
+
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
 
@@ -34,7 +41,6 @@ USER appuser
 
 EXPOSE 8000
 
-# Gunicorn entrypoint
 ENTRYPOINT ["gunicorn"]
 
 CMD ["techcake_site.wsgi:application", \
