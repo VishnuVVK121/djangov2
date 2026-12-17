@@ -14,6 +14,7 @@ permissions:
 
 jobs:
 
+  # JOB 1: Django Tests
   test:
     name: Django Tests
     runs-on: ubuntu-24.04
@@ -40,8 +41,9 @@ jobs:
           python manage.py check
           python manage.py test
 
+  # JOB 2: Build and Security Scan
   build:
-    name: Build Docker Image
+    name: Build and Scan Docker Image
     runs-on: ubuntu-24.04
     needs: test
 
@@ -49,18 +51,47 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      - name: Initialize scan report
+        run: |
+          echo '{"status":"Scan not completed"}' > trivy-report.json
+
       - name: Build Docker image
         run: |
           docker build \
             --build-arg APP_VERSION=${GITHUB_SHA} \
             -t djangov2:${GITHUB_SHA} .
 
-      - name: Verify image version
-        run: |
-          docker image inspect djangov2:${GITHUB_SHA} \
-            --format '{{range .Config.Env}}{{println .}}{{end}}' \
-            | grep -Fx "APP_VERSION=${GITHUB_SHA}"
+      - name: Run Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: djangov2:${{ github.sha }}
+          format: json
+          output: trivy-report.json
+          severity: CRITICAL
+          vuln-type: os,library
+          exit-code: '1'
 
+      - name: Upload Trivy scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report-${{ github.sha }}
+          path: trivy-report.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Save scanned Docker image
+        run: |
+          docker save djangov2:${GITHUB_SHA} -o image.tar
+
+      - name: Upload scanned Docker image
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image-${{ github.sha }}
+          path: image.tar
+          retention-days: 1
+
+  # JOB 3: Push Image to ECR
   publish:
     name: Push Image to Amazon ECR
     runs-on: ubuntu-24.04
@@ -72,8 +103,14 @@ jobs:
       id-token: write
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
+      - name: Download scanned Docker image
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image-${{ github.sha }}
+
+      - name: Load scanned Docker image
+        run: |
+          docker load -i image.tar
 
       - name: Debug GitHub OIDC claims
         shell: bash
@@ -110,13 +147,18 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          build-args: |
-            APP_VERSION=${{ github.sha }}
-          tags: |
-            ${{ steps.login-ecr.outputs.registry }}/djangov2:${{ github.sha }}
-            ${{ steps.login-ecr.outputs.registry }}/djangov2:latest
+      - name: Tag scanned image for ECR
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker tag djangov2:${IMAGE_TAG} ${REGISTRY}/djangov2:${IMAGE_TAG}
+          docker tag djangov2:${IMAGE_TAG} ${REGISTRY}/djangov2:latest
+
+      - name: Push scanned image to ECR
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker push ${REGISTRY}/djangov2:${IMAGE_TAG}
+          docker push ${REGISTRY}/djangov2:latest
