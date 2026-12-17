@@ -41,7 +41,7 @@ jobs:
           python manage.py check
           python manage.py test
 
-  # JOB 2: Build and Security Scan
+  # JOB 2: Build and Scan Docker Image
   build:
     name: Build and Scan Docker Image
     runs-on: ubuntu-24.04
@@ -51,7 +51,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Initialize scan report
+      - name: Initialize Trivy report
         run: |
           echo '{"status":"Scan not completed"}' > trivy-report.json
 
@@ -63,6 +63,8 @@ jobs:
 
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_SKIP_VERSION_CHECK: 'true'
         with:
           image-ref: djangov2:${{ github.sha }}
           format: json
@@ -91,7 +93,7 @@ jobs:
           path: image.tar
           retention-days: 1
 
-  # JOB 3: Push Image to ECR
+  # JOB 3: Push Image to Amazon ECR
   publish:
     name: Push Image to Amazon ECR
     runs-on: ubuntu-24.04
