@@ -1,7 +1,37 @@
 
 services:
-  django:
+  django-v2:
     image: 096429911168.dkr.ecr.us-east-1.amazonaws.com/djangov2:v2
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      AWS_DEFAULT_REGION: us-east-1
+      APP_VERSION: v2
+    expose:
+      - "8000"
+    networks:
+      - djangov2-network
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; s=socket.create_connection(('127.0.0.1',8000),3); s.close()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /nixlabs/djangov2
+        awslogs-stream: django-v2
+        awslogs-create-group: "true"
+
+  django-v3:
+    image: 096429911168.dkr.ecr.us-east-1.amazonaws.com/djangov2:30e64ed00d208184151f9a25b0e05f26c0a6381e
     restart: unless-stopped
     env_file:
       - .env
@@ -26,7 +56,7 @@ services:
       options:
         awslogs-region: us-east-1
         awslogs-group: /nixlabs/djangov2
-        awslogs-stream: django
+        awslogs-stream: django-v3
         awslogs-create-group: "true"
 
   nginx:
@@ -38,8 +68,11 @@ services:
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
+      - ./certbot/www:/var/www/certbot:ro
     depends_on:
-      django:
+      django-v2:
+        condition: service_healthy
+      django-v3:
         condition: service_healthy
     networks:
       - djangov2-network
@@ -62,4 +95,3 @@ services:
 networks:
   djangov2-network:
     driver: bridge
-
